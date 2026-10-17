@@ -76,9 +76,12 @@ services:
       # EMAIL_USE_SSL: "false"
       # FOOTBALL_PROVIDER: "football-data-org"  # or "thesportsdb"
       # FOOTBALL_DATA_ORG_API_KEY: ""
-      # THESPORTSDB_API_KEY: "3"
+      # THESPORTSDB_API_KEY: "123"
       # THESPORTSDB_LEAGUE_ID: "4330"
       # THESPORTSDB_SEASON: "2026-2027"
+      # THESPORTSDB_REQUEST_INTERVAL_SECONDS: "1"
+      # THESPORTSDB_MAX_RETRIES: "3"
+      # THESPORTSDB_RETRY_DELAY_SECONDS: "10"
       # SENTRY_DSN: ""  # Set to your Sentry DSN to enable error monitoring (backend + frontend)
 
 volumes:

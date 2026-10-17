@@ -7,6 +7,8 @@ pytestmark = pytest.mark.asyncio
 
 
 class FakeResponse:
+    status_code = 200
+
     def __init__(self, data: dict):
         self._data = data
 

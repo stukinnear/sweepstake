@@ -4,7 +4,7 @@ from pathlib import Path
 from typing import Any, Literal
 
 import yaml
-from pydantic import model_validator
+from pydantic import Field, model_validator
 from pydantic_settings import BaseSettings, PydanticBaseSettingsSource, SettingsConfigDict
 
 
@@ -64,9 +64,12 @@ class Settings(BaseSettings):
     football_provider: Literal["football-data-org", "thesportsdb"] = "football-data-org"
     football_data_org_api_key: str = ""
     football_data_org_api_tier: Literal["TIER_ONE", "TIER_TWO", "TIER_THREE", "TIER_FOUR"] = "TIER_ONE"
-    thesportsdb_api_key: str = "3"
+    thesportsdb_api_key: str = "123"
     thesportsdb_league_id: str = "4330"
     thesportsdb_season: str = "2026-2027"
+    thesportsdb_request_interval_seconds: float = Field(default=1.0, ge=0)
+    thesportsdb_max_retries: int = Field(default=3, ge=0, le=5)
+    thesportsdb_retry_delay_seconds: float = Field(default=10.0, gt=0)
     demo_mode: bool = False
     only_superusers_can_create_tournaments: bool = False
     root_path: str = ""

@@ -103,7 +103,7 @@ services:
       EMAIL_USE_SSL: "false"
       FOOTBALL_PROVIDER: football-data-org
       FOOTBALL_DATA_ORG_API_KEY: ""
-      THESPORTSDB_API_KEY: "3"
+      THESPORTSDB_API_KEY: "123"
       THESPORTSDB_LEAGUE_ID: "4330"
       THESPORTSDB_SEASON: "2026-2027"
       SENTRY_DSN: ""
@@ -144,9 +144,12 @@ docker compose -f /path/to/docker-compose.yml up -d
 | `FOOTBALL_PROVIDER` | `football-data-org` | Fixture/result provider for provider-neutral admin endpoints. Supported values: `football-data-org`, `thesportsdb`. |
 | `FOOTBALL_DATA_ORG_API_KEY` | `""` | [football-data.org](https://www.football-data.org/) API key for importing fixtures and results. |
 | `FOOTBALL_DATA_ORG_API_TIER` | `TIER_ONE` | API tier for rate-limit handling (`TIER_ONE`–`TIER_FOUR`). |
-| `THESPORTSDB_API_KEY` | `3` | TheSportsDB API key. The default public test key is useful for development only. |
+| `THESPORTSDB_API_KEY` | `123` | TheSportsDB API key. The default public test key is useful for development only. The old public key `3` has been permanently disabled. |
 | `THESPORTSDB_LEAGUE_ID` | `4330` | TheSportsDB league ID. `4330` is Scottish Premiership / Scottish Premier League. |
 | `THESPORTSDB_SEASON` | `2026-2027` | TheSportsDB season string to import. |
+| `THESPORTSDB_REQUEST_INTERVAL_SECONDS` | `1` | Minimum pause before each TheSportsDB request within an import. Increase this if requests are frequently rate limited. |
+| `THESPORTSDB_MAX_RETRIES` | `3` | Maximum retries after HTTP 429, in addition to the initial request. Set to `0` to disable retries. |
+| `THESPORTSDB_RETRY_DELAY_SECONDS` | `10` | Initial wait after HTTP 429, doubling on each retry. A longer `Retry-After` value from TheSportsDB takes priority. |
 | `SENTRY_DSN` | `""` | [Sentry](https://sentry.io/) DSN for error monitoring (backend + frontend). Leave empty to disable. |
 | `ONLY_SUPERUSERS_CAN_CREATE_TOURNAMENTS` | `false` | When `true`, only superusers may create new tournaments. Use `manage.py promote_superuser <user_id>` to grant superuser status. |
 
@@ -285,6 +288,10 @@ npm run check
 2. For football-data.org, set `FOOTBALL_DATA_ORG_API_KEY`. For TheSportsDB, set `THESPORTSDB_API_KEY`, `THESPORTSDB_LEAGUE_ID` (default `4330`), and `THESPORTSDB_SEASON` (default `2026-2027`).
 3. Use `GET /api/providers/tournaments` to list competitions for the configured provider.
 4. Use `POST /api/providers/import/{provider}/{competition_id}` to import one, for example `POST /api/providers/import/thesportsdb/4330`.
+
+If TheSportsDB returns HTTP 403 while using the old public key `3`, change `THESPORTSDB_API_KEY` to `123` and recreate the app service so it receives the new environment value. A restart alone does not apply Compose environment changes.
+
+TheSportsDB requests are spaced out and HTTP 429 responses are retried with increasing waits. If the retry limit is reached, required requests still fail the update. Scottish Premiership updates reuse a complete stored 12-team roster, including club badges, instead of repeating league-team and name searches each time. Initial imports and updates with an incomplete roster still fetch team metadata. Multiple app instances can still compete for the shared public API limit; avoid triggering simultaneous manual updates.
 
 Legacy football-data.org endpoints remain available at `GET /api/football-data-org/tournaments` and `POST /api/football-data-org/import/{id}`.
 

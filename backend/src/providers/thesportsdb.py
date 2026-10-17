@@ -1,13 +1,17 @@
 import asyncio
 from datetime import datetime, timedelta, timezone
+from email.utils import parsedate_to_datetime
 
 import requests
 from aiocache import cached
+from sqlalchemy import select
+from sqlalchemy.ext.asyncio import AsyncSession
 
 from src.config import settings
 from src.logging_config import get_logger
 from src.providers.base import FootballProvider
 from src.providers.models import ProviderCompetition, ProviderMatch, ProviderTeam
+from src.teams import models as team_models
 from src.tournaments import models as tournament_models
 
 logger = get_logger(__name__)
@@ -38,6 +42,7 @@ class TheSportsDBProvider(FootballProvider):
     def __init__(self) -> None:
         self._team_cache: dict[str, dict | None] = {}
         self._league_team_cache: dict[str, list[ProviderTeam]] = {}
+        self._request_lock = asyncio.Lock()
 
     @cached(ttl=60 * 60)
     async def list_competitions(self) -> list[ProviderCompetition]:
@@ -101,6 +106,32 @@ class TheSportsDBProvider(FootballProvider):
             return SCOTTISH_PREMIERSHIP_TEAM_NAME_SET
         return None
 
+    async def update_competition(self, db: AsyncSession, competition_id: str) -> None:
+        if str(competition_id) == "4330":
+            tournament_ids = await self._tournament_ids(db, competition_id)
+            result = await db.execute(
+                select(team_models.Team)
+                .where(team_models.Team.tournament_id.in_(tournament_ids))
+                .where(team_models.Team.external_provider == self.provider_id)
+                .where(team_models.Team.external_id.is_not(None))
+            )
+            stored_teams: dict[str, ProviderTeam] = {}
+            for team in result.scalars().all():
+                name = team.name.casefold()
+                if name not in SCOTTISH_PREMIERSHIP_TEAM_NAME_SET or not team.external_id:
+                    continue
+                if name not in stored_teams or (team.image_url and not stored_teams[name].image_url):
+                    stored_teams[name] = ProviderTeam(
+                        external_id=team.external_id,
+                        name=team.name,
+                        iso_code=team.iso_code,
+                        image_url=team.image_url,
+                    )
+            if stored_teams.keys() == SCOTTISH_PREMIERSHIP_TEAM_NAME_SET:
+                self._league_team_cache[competition_id] = list(stored_teams.values())
+                logger.info("TheSportsDB reusing stored league teams league=%s teams=%s", competition_id, len(stored_teams))
+        await super().update_competition(db, competition_id)
+
     async def _search_league_teams(self) -> list[dict]:
         league_names = ["Scottish Premiership", "Scottish Premier League"]
         for league_name in league_names:
@@ -159,7 +190,6 @@ class TheSportsDBProvider(FootballProvider):
             for event in data.get("events") or []:
                 if self._is_competition_event(event, competition_id):
                     league_events.append(event)
-            await asyncio.sleep(0.2)
         logger.info(
             "TheSportsDB supplemental league events league=%s events=%s",
             competition_id,
@@ -194,7 +224,6 @@ class TheSportsDBProvider(FootballProvider):
             for event in data.get("events") or []:
                 if self._is_competition_event(event, competition_id):
                     team_events.append(event)
-            await asyncio.sleep(0.2)
         logger.info(
             "TheSportsDB supplemental team events league=%s checked_teams=%s events=%s",
             competition_id,
@@ -252,7 +281,6 @@ class TheSportsDBProvider(FootballProvider):
             event = (data.get("events") or [None])[0]
             if event:
                 detailed_events.append(event)
-            await asyncio.sleep(0.1)
 
         if detailed_events:
             logger.info("TheSportsDB near-term event details checked events=%s", len(detailed_events))
@@ -346,9 +374,33 @@ class TheSportsDBProvider(FootballProvider):
 
     async def _get_json(self, endpoint: str, params: dict[str, str]) -> dict:
         url = f"https://www.thesportsdb.com/api/v1/json/{settings.thesportsdb_api_key}/{endpoint}"
-        response = await asyncio.to_thread(requests.get, url, params=params, timeout=30)
-        response.raise_for_status()
-        return response.json()
+        async with self._request_lock:
+            for attempt in range(settings.thesportsdb_max_retries + 1):
+                await asyncio.sleep(settings.thesportsdb_request_interval_seconds)
+                response = await asyncio.to_thread(requests.get, url, params=params, timeout=30)
+                if response.status_code == 429 and attempt < settings.thesportsdb_max_retries:
+                    delay = settings.thesportsdb_retry_delay_seconds * (2 ** attempt)
+                    retry_after = response.headers.get("Retry-After")
+                    if retry_after:
+                        try:
+                            delay = max(delay, int(retry_after))
+                        except ValueError:
+                            try:
+                                retry_at = parsedate_to_datetime(retry_after)
+                                delay = max(delay, (retry_at - datetime.now(timezone.utc)).total_seconds())
+                            except (ValueError, TypeError, OverflowError):
+                                pass
+                    logger.warning(
+                        "TheSportsDB rate limited endpoint=%s; retry %s/%s in %.1fs",
+                        endpoint,
+                        attempt + 1,
+                        settings.thesportsdb_max_retries,
+                        delay,
+                    )
+                    await asyncio.sleep(delay)
+                    continue
+                response.raise_for_status()
+                return response.json()
 
     def _normalize_match(self, event: dict, teams: dict[str, dict]) -> ProviderMatch:
         home_team_id = event.get("idHomeTeam")
