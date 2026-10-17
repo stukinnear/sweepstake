@@ -21,7 +21,7 @@ async def create_session(db: AsyncSession, user_id: int, session_id: str) -> Ses
     session = SessionModel(
         id=session_id,
         user_id=user_id,
-        created_at=datetime.utcnow(),
+        created_at=datetime.now(timezone.utc),
         revoked=False,
         last_refresh=None,
     )
@@ -62,8 +62,9 @@ async def revoke_all_user_sessions(db: AsyncSession, user_id: int) -> None:
 
 async def delete_old_sessions(db: AsyncSession) -> int:
     """Delete stale sessions: revoked sessions older than 30 days and all sessions older than 90 days."""
-    cutoff_revoked = datetime.utcnow() - timedelta(days=30)
-    cutoff_all = datetime.utcnow() - timedelta(days=90)
+    now = datetime.now(timezone.utc)
+    cutoff_revoked = now - timedelta(days=30)
+    cutoff_all = now - timedelta(days=90)
     result = await db.execute(
         sa_delete(SessionModel).where(
             ((SessionModel.revoked == True) & (SessionModel.created_at < cutoff_revoked))  # noqa: E712

@@ -1,5 +1,5 @@
 
-from datetime import datetime
+from datetime import datetime, timezone
 from enum import Enum
 from typing import Optional, ClassVar, List, TYPE_CHECKING
 
@@ -23,9 +23,15 @@ class Session(SQLModel, table=True):
 
     id: str = Field(primary_key=True, index=True)
     user_id: int = Field(foreign_key="user.id", nullable=False, index=True)
-    created_at: datetime = Field(default_factory=datetime.utcnow)
+    created_at: datetime = Field(
+        default_factory=lambda: datetime.now(timezone.utc),
+        sa_column=Column(DateTime(timezone=True), nullable=False),
+    )
     revoked: bool = Field(default=False)
-    last_refresh: Optional[datetime] = Field(default=None)
+    last_refresh: Optional[datetime] = Field(
+        default=None,
+        sa_column=Column(DateTime(timezone=True), nullable=True),
+    )
 
     # SQLAlchemy ORM relationship to User
     user: ClassVar["User"] = sa_relationship("User", back_populates="sessions")
