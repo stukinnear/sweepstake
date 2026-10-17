@@ -23,15 +23,8 @@ def ensure_database_exists(database_url: str) -> None:
         if not dbname:
             return
 
-        # Use the synchronous driver (drop any async driver suffix)
-        driver = url.drivername.split("+")[0]
-        user = url.username or ""
-        password = url.password or ""
-        host = url.host or "localhost"
-        port = f":{url.port}" if url.port else ""
-        auth = f"{user}:{password}@" if (user or password) else ""
-
-        sync_url = f"{driver}://{auth}{host}{port}/postgres"
+        driver = "postgresql+psycopg2" if url.get_backend_name() == "postgresql" else url.get_backend_name()
+        sync_url = url.set(drivername=driver, database="postgres")
 
         sync_engine = create_engine(sync_url, isolation_level="AUTOCOMMIT")
         with sync_engine.connect() as conn:

@@ -244,11 +244,11 @@ def run_alembic_startup_workflow() -> None:
         logger.info("Alembic startup migration workflow complete.")
         return
 
-    # Build a synchronous database URL (strip the async driver suffix) so we
+    # Use the installed synchronous PostgreSQL driver so we
     # can hold a PostgreSQL session-level advisory lock for the duration of
     # the migration.  This prevents multiple gunicorn workers from racing to
     # create the same schema objects (e.g. enum types) on a fresh database.
-    sync_driver = url.drivername.split("+")[0]  # "postgresql+asyncpg" → "postgresql"
+    sync_driver = "postgresql+psycopg2" if url.get_backend_name() == "postgresql" else url.get_backend_name()
     sync_url = url.set(drivername=sync_driver)
     # render_as_string(hide_password=False) is required — str(URL) redacts the
     # password as "***" for security logging, which breaks the actual connection.
