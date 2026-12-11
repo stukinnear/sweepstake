@@ -30,6 +30,12 @@ export const matchApi = baseApi.injectEndpoints({
 
     updateMatch: build.mutation<Match, { id: number; tournamentId: number; data: MatchUpdate }>({
       query: ({ id, data }) => ({ url: `/match/${id}`, method: 'PATCH', body: data }),
+      invalidatesTags: (_result, _error, { id, tournamentId }) => [
+        { type: 'Match', id },
+        { type: 'Leaderboard', id: tournamentId },
+        { type: 'MatchStats', id },
+        'MatchPrediction',
+      ],
       async onQueryStarted({ id, tournamentId }, { dispatch, queryFulfilled }) {
         const { data: updated } = await queryFulfilled
         dispatch(

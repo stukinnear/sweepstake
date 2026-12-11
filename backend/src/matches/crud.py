@@ -41,6 +41,9 @@ def _query_match():
 async def create_match(db: AsyncSession, match: models.MatchCreate) -> models.Match:
     """Create a new match."""
     db_match = models.Match(**match.model_dump())
+    if db_match.external_provider or db_match.status_override:
+        db_match.provider_status = db_match.status
+    db_match.status = db_match.status_override or db_match.status
     db.add(db_match)
     await db.flush()
     await db.commit()
@@ -78,13 +81,23 @@ async def update_match(
     if not db_match:
         return None
 
-    _SCORING_FIELDS = {"home_goals", "away_goals", "home_team_id", "away_team_id", "status"}
+    _SCORING_FIELDS = {"home_goals", "away_goals", "home_team_id", "away_team_id", "status", "status_override"}
 
     update_data = match_update.model_dump(exclude_unset=True)
     recalculate = bool(_SCORING_FIELDS & update_data.keys())
+    old_override = db_match.status_override
+    if update_data.get("status_override") and db_match.provider_status is None:
+        db_match.provider_status = db_match.status
+    if "status" in update_data and (db_match.external_provider or old_override or update_data.get("status_override")):
+        db_match.provider_status = update_data["status"]
 
     for field, value in update_data.items():
         setattr(db_match, field, value)
+
+    if db_match.status_override:
+        db_match.status = db_match.status_override
+    elif old_override and "status_override" in update_data:
+        db_match.status = db_match.provider_status or "TIMED"
 
     await db.commit()
     if recalculate:

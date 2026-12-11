@@ -87,6 +87,7 @@ class FootballProvider(ABC):
                     stage_id=stage_id,
                     start_datetime=provider_match.start_datetime,
                     status=provider_match.status,
+                    provider_status=provider_match.status,
                     home_goals=provider_match.home_goals,
                     away_goals=provider_match.away_goals,
                 )
@@ -166,7 +167,7 @@ class FootballProvider(ABC):
                 if (
                     provider_match.home_goals is not None
                     and provider_match.away_goals is not None
-                ) or provider_match.status in {"POSTPONED", "CANCELLED", "SUSPENDED"}:
+                ) or existing_match.status in {"POSTPONED", "CANCELLED", "SUSPENDED"}:
                     match_ids_to_rescore.append(existing_match.id)
 
             for tournament_id in missing_tournament_ids:
@@ -452,7 +453,8 @@ class FootballProvider(ABC):
         existing_match.external_provider = self.provider_id
         existing_match.external_id = provider_match.external_id
         existing_match.start_datetime = provider_match.start_datetime
-        existing_match.status = provider_match.status
+        existing_match.provider_status = provider_match.status
+        existing_match.status = existing_match.status_override or provider_match.status
         existing_match.home_goals = provider_match.home_goals
         existing_match.away_goals = provider_match.away_goals
         existing_match.home_team_id = home_team.id if home_team else None
@@ -474,6 +476,7 @@ class FootballProvider(ABC):
                 tournament_id=tournament_id,
                 start_datetime=provider_match.start_datetime,
                 status=provider_match.status,
+                provider_status=provider_match.status,
                 home_goals=provider_match.home_goals,
                 away_goals=provider_match.away_goals,
                 home_team_id=home_team.id if home_team else None,

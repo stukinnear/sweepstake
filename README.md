@@ -295,6 +295,8 @@ TheSportsDB requests are spaced out and HTTP 429 responses are retried with incr
 
 Legacy football-data.org endpoints remain available at `GET /api/football-data-org/tournaments` and `POST /api/football-data-org/import/{id}`.
 
+Tournament admins can edit an imported match and set **Status override** to **Postponed (protected)**, **Cancelled (protected)**, or **Suspended (protected)**. Imports continue to update dates, scores, and team details, but cannot change the protected status. Predictions are retained; protected inactive fixtures do not earn prediction points or trigger upcoming-match reminders. Select **Automatic (provider)** to clear the override and restore the last imported status. Overrides remain in place until an admin clears them, even if a rearranged date is imported.
+
 
 ### ToDos:
 - Add automated emails

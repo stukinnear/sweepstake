@@ -1,5 +1,7 @@
 import type { TeamRead } from './team'
 
+export type MatchStatusOverride = 'POSTPONED' | 'CANCELLED' | 'SUSPENDED'
+
 export interface StageRead {
   id: number
   name: string
@@ -18,6 +20,8 @@ export interface Match {
   home_goals: number | null
   away_goals: number | null
   status: string
+  status_override: MatchStatusOverride | null
+  provider_status: string | null
   external_provider: string | null
   external_id: string | null
   home_team: TeamRead | null
@@ -35,6 +39,7 @@ export interface MatchCreate {
   home_goals?: number
   away_goals?: number
   status?: string
+  status_override?: MatchStatusOverride | null
   external_provider?: string
   external_id?: string
   tv_channel?: string

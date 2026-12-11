@@ -29,10 +29,11 @@ async def create_match_endpoint(
     - **home_goals**: Home team goals (optional, set after match)
     - **away_goals**: Away team goals (optional, set after match)
     - **status**: Match status, such as TIMED, FINISHED, POSTPONED, CANCELLED, or SUSPENDED
+    - **status_override**: Optional POSTPONED, CANCELLED, or SUSPENDED status protected from provider updates; dates and scores continue to import
     - **external_provider**: Optional provider ID for imported matches
     - **external_id**: Optional provider match ID
 
-    Returns the created match with nested team details.
+    Returns the created match with nested team details, the effective status, status_override, and read-only provider_status.
     """
     if not await is_tournament_admin(db, match.tournament_id, token_payload["uid"]):
         raise CustomError("Forbidden: only tournament admins can create matches", status_code=403)
@@ -100,10 +101,11 @@ async def patch_match_endpoint(
     - **home_goals**: Home team goals
     - **away_goals**: Away team goals
     - **status**: Match status, such as TIMED, FINISHED, POSTPONED, CANCELLED, or SUSPENDED
+    - **status_override**: Set POSTPONED, CANCELLED, or SUSPENDED to protect the status from imports; set null to restore the last provider status. Existing predictions are retained, and points are recalculated using the effective status
     - **external_provider**: Optional provider ID for imported matches
     - **external_id**: Optional provider match ID
 
-    Returns the updated match or 404 if not found.
+    Returns the updated match including the effective status, status_override, and read-only provider_status, or 404 if not found.
     """
     existing = await crud.get_match_by_id(db, match_id)
     if not existing:

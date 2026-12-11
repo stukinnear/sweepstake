@@ -3,7 +3,7 @@ export type { Gender, User, UserUpdate, LoginRequest, RegisterRequest, ChangePas
 export type { Tournament, TournamentUser, TournamentCreate, TournamentUpdate, TournamentMemberUpdate, TournamentStakePaidUpdate, ProviderTournament, ProviderDiagnostics, TournamentAdminAction, TournamentAdminActionRequest, PredictionsOpen, CompetitionFormat } from './tournament'
 export type { Team, TeamCreate, TeamUpdate } from './team'
 export type { Group, GroupCreate, GroupUpdate, Stage, StageCreate, StageUpdate } from './group'
-export type { Match, MatchCreate, MatchUpdate } from './match'
+export type { Match, MatchCreate, MatchUpdate, MatchStatusOverride } from './match'
 export type {
   TournamentPrediction, TournamentPredictionUpsert,
   GroupPrediction, GroupPredictionUpsert,

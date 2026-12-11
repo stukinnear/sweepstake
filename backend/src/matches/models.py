@@ -1,5 +1,5 @@
 from datetime import datetime
-from typing import Optional
+from typing import Literal, Optional
 
 import sqlalchemy as sa
 from pydantic import ConfigDict, computed_field
@@ -21,6 +21,9 @@ class MatchBase(SQLModel):
     home_goals: Optional[int] = Field(default=None, ge=0)
     away_goals: Optional[int] = Field(default=None, ge=0)
     status: str = Field(default="TIMED", max_length=32)
+    status_override: Optional[Literal["POSTPONED", "CANCELLED", "SUSPENDED"]] = Field(
+        default=None, sa_column=sa.Column(sa.String(32), nullable=True)
+    )
     external_provider: Optional[str] = Field(default=None, max_length=64)
     external_id: Optional[str] = Field(default=None, max_length=128)
     football_data_org_id: Optional[int] = Field(default=None)
@@ -50,6 +53,7 @@ class Match(MatchBase, table=True):
     external_provider: Optional[str] = Field(default=None, sa_column=sa.Column(sa.String(64), nullable=True, index=True))
     external_id: Optional[str] = Field(default=None, sa_column=sa.Column(sa.String(128), nullable=True, index=True))
     status: str = Field(default="TIMED", sa_column=sa.Column(sa.String(32), nullable=False, default="TIMED", server_default="TIMED"))
+    provider_status: Optional[str] = Field(default=None, max_length=32)
     # Legacy column retained so existing installs do not drop provider IDs during startup auto-migration.
     football_data_org_id: Optional[int] = Field(default=None)
 
@@ -104,6 +108,7 @@ class MatchRead(MatchBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int
+    provider_status: Optional[str] = None
     tournament_id: int
     home_team_id: Optional[int] = None
     away_team_id: Optional[int] = None
